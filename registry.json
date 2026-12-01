@@ -367,6 +367,65 @@
               "url": "https://github.com/obtai/azd-extensions/releases/download/azd-ext-obtai-shell_0.1.0/obtai-shell-windows-arm64.zip"
             }
           }
+        },
+        {
+          "version": "0.2.0",
+          "capabilities": [
+            "custom-commands",
+            "metadata"
+          ],
+          "usage": "azd shell [options]",
+          "examples": null,
+          "artifacts": {
+            "darwin/amd64": {
+              "checksum": {
+                "algorithm": "sha256",
+                "value": "c080ae72c8ee5a6a4dd9ffb9e7fb235cc3f345c5e5655c1c37da9e2a0e7a0c76"
+              },
+              "entryPoint": "obtai-shell-darwin-amd64",
+              "url": "https://github.com/obtai/azd-extensions/releases/download/azd-ext-obtai-shell_0.2.0/obtai-shell-darwin-amd64.zip"
+            },
+            "darwin/arm64": {
+              "checksum": {
+                "algorithm": "sha256",
+                "value": "c7f0ac2ed0e638a2e9c088a0cc071582ad07f952d80c4915524c6ab96bf51259"
+              },
+              "entryPoint": "obtai-shell-darwin-arm64",
+              "url": "https://github.com/obtai/azd-extensions/releases/download/azd-ext-obtai-shell_0.2.0/obtai-shell-darwin-arm64.zip"
+            },
+            "linux/amd64": {
+              "checksum": {
+                "algorithm": "sha256",
+                "value": "05e53f069891dfa46e89400349edd329036c22a3aa284984a1d86d0961695fb3"
+              },
+              "entryPoint": "obtai-shell-linux-amd64",
+              "url": "https://github.com/obtai/azd-extensions/releases/download/azd-ext-obtai-shell_0.2.0/obtai-shell-linux-amd64.tar.gz"
+            },
+            "linux/arm64": {
+              "checksum": {
+                "algorithm": "sha256",
+                "value": "0811f241e5c23ce4246487df7e4ac17e88247f80821ab90e1fa8ca23b0115a04"
+              },
+              "entryPoint": "obtai-shell-linux-arm64",
+              "url": "https://github.com/obtai/azd-extensions/releases/download/azd-ext-obtai-shell_0.2.0/obtai-shell-linux-arm64.tar.gz"
+            },
+            "windows/amd64": {
+              "checksum": {
+                "algorithm": "sha256",
+                "value": "448cc98aa35edd5c7d2c273cdd75c02199ce6542969955f2992586334696972d"
+              },
+              "entryPoint": "obtai-shell-windows-amd64.exe",
+              "url": "https://github.com/obtai/azd-extensions/releases/download/azd-ext-obtai-shell_0.2.0/obtai-shell-windows-amd64.zip"
+            },
+            "windows/arm64": {
+              "checksum": {
+                "algorithm": "sha256",
+                "value": "7ce914e8a4d656b03db1c5d76ae548f1ae8ecfbdb8bfb3c078371c4eeeedddb9"
+              },
+              "entryPoint": "obtai-shell-windows-arm64.exe",
+              "url": "https://github.com/obtai/azd-extensions/releases/download/azd-ext-obtai-shell_0.2.0/obtai-shell-windows-arm64.zip"
+            }
+          }
         }
       ]
     },
