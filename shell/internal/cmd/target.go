@@ -4,13 +4,11 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/appcontainers/armappcontainers/v3"
-	"github.com/azure/azure-dev/cli/azd/pkg/azdext"
 
 	"github.com/obtai/azd-extensions/shell/internal/azure"
 	"github.com/obtai/azd-extensions/shell/internal/ui"
@@ -40,24 +38,17 @@ type target struct {
 	container     *armappcontainers.ReplicaContainer
 }
 
-// resolve walks subscription → resource group → app → revision → replica →
-// container, taking each from a flag, the azd environment, the only choice,
-// or a picker, in that order.
-func resolve(ctx context.Context, u ui.UI, environment string, opts options) (*target, error) {
-	values, err := azdValues(ctx, environment)
-	if err != nil {
-		return nil, err
-	}
-	lookup := func(key string) string {
-		return cmp.Or(values[key], os.Getenv(key))
-	}
-
+// resolve walks subscription → app → revision → replica → container, taking
+// each from a flag, the only choice, or a picker. Nothing comes from the azd
+// environment or the shell's: the subscription is picked, and the apps are
+// every one in it.
+func resolve(ctx context.Context, u ui.UI, opts options) (*target, error) {
 	credential, err := azure.NewCredential()
 	if err != nil {
 		return nil, err
 	}
 
-	subscription := cmp.Or(opts.subscription, lookup("AZURE_SUBSCRIPTION_ID"))
+	subscription := opts.subscription
 	if subscription == "" {
 		subscriptions, err := ui.Loading(ctx, u, "Finding subscriptions…", func(ctx context.Context) ([]ui.Item[string], error) {
 			found, err := azure.Subscriptions(ctx, credential)
@@ -77,7 +68,7 @@ func resolve(ctx context.Context, u ui.UI, environment string, opts options) (*t
 		if err != nil {
 			return nil, err
 		}
-		subscription, err = ui.Pick(ctx, u, ui.Choice{Title: "Subscription", Noun: "subscriptions", Flag: "--subscription"}, subscriptions)
+		subscription, err = ui.Pick(ctx, u, ui.Choice{Title: "Subscription", Noun: "subscriptions", Flag: "--subscription", Filter: true}, subscriptions)
 		if err != nil {
 			return nil, err
 		}
@@ -89,7 +80,7 @@ func resolve(ctx context.Context, u ui.UI, environment string, opts options) (*t
 	}
 	t := &target{clients: clients}
 
-	app, err := resolveApp(ctx, u, clients, cmp.Or(opts.resourceGroup, lookup("AZURE_RESOURCE_GROUP")), opts.app)
+	app, err := resolveApp(ctx, u, clients, opts.resourceGroup, opts.app)
 	if err != nil {
 		return nil, err
 	}
@@ -177,8 +168,8 @@ func resolve(ctx context.Context, u ui.UI, environment string, opts options) (*t
 }
 
 // resolveApp lists the apps in scope — the resource group, or the whole
-// subscription — narrows them by name, and picks one. Across a subscription
-// the resource group is picked first, as ecsgo picks a cluster.
+// subscription — narrows them by name, and offers the rest in one filterable
+// list. Across a subscription each app is labelled with its resource group.
 func resolveApp(ctx context.Context, u ui.UI, clients *azure.Clients, resourceGroup, name string) (*armappcontainers.ContainerApp, error) {
 	apps, err := ui.Loading(ctx, u, "Finding container apps…", func(ctx context.Context) ([]*armappcontainers.ContainerApp, error) {
 		return clients.Apps(ctx, resourceGroup)
@@ -201,33 +192,17 @@ func resolveApp(ctx context.Context, u ui.UI, clients *azure.Clients, resourceGr
 		}
 	}
 
-	acrossGroups := resourceGroup == "" && len(groupsOf(apps)) > 1
-	if acrossGroups && name == "" {
-		groups := groupsOf(apps)
-		items := make([]ui.Item[string], len(groups))
-		for i, group := range groups {
-			items[i] = ui.Item[string]{Label: group, Value: group}
-		}
-		group, err := ui.Pick(ctx, u, ui.Choice{Title: "Resource group", Noun: "resource groups", Flag: "--resource-group"}, items)
-		if err != nil {
-			return nil, err
-		}
-		apps = slices.DeleteFunc(apps, func(app *armappcontainers.ContainerApp) bool {
-			return !strings.EqualFold(azure.ResourceGroupOf(deref(app.ID)), group)
-		})
-		acrossGroups = false
-	}
-
+	withGroup := resourceGroup == ""
 	slices.SortFunc(apps, func(a, b *armappcontainers.ContainerApp) int {
-		return strings.Compare(appLabel(a, acrossGroups), appLabel(b, acrossGroups))
+		return strings.Compare(appLabel(a, withGroup), appLabel(b, withGroup))
 	})
 	items := make([]ui.Item[*armappcontainers.ContainerApp], len(apps))
 	for i, app := range apps {
-		items[i] = ui.Item[*armappcontainers.ContainerApp]{Label: appLabel(app, acrossGroups), Value: app}
+		items[i] = ui.Item[*armappcontainers.ContainerApp]{Label: appLabel(app, withGroup), Value: app}
 	}
-	choice := ui.Choice{Title: "Container app", Noun: "container apps", Flag: "--app"}
+	choice := ui.Choice{Title: "Container app", Noun: "container apps", Flag: "--app", Filter: true}
 	if name != "" {
-		// Named, and still ambiguous: the same service in several groups.
+		// Named, and still ambiguous: the same name in several groups.
 		choice.Flag = "--resource-group"
 	}
 	return ui.Pick(ctx, u, choice, items)
@@ -246,19 +221,6 @@ func matchApps(apps []*armappcontainers.ContainerApp, name string) []*armappcont
 
 func service(app *armappcontainers.ContainerApp) string {
 	return deref(app.Tags[serviceTag])
-}
-
-// groupsOf is the sorted, distinct resource groups the apps live in.
-func groupsOf(apps []*armappcontainers.ContainerApp) []string {
-	var groups []string
-	for _, app := range apps {
-		group := azure.ResourceGroupOf(deref(app.ID))
-		if !slices.ContainsFunc(groups, func(g string) bool { return strings.EqualFold(g, group) }) {
-			groups = append(groups, group)
-		}
-	}
-	slices.Sort(groups)
-	return groups
 }
 
 // appLabel leads with the azd service, which is the name people use.
@@ -353,43 +315,4 @@ func ago(t time.Time) string {
 		return fmt.Sprintf("%dh ago", int(d.Hours()))
 	}
 	return fmt.Sprintf("%dd ago", int(d.Hours()/24))
-}
-
-// azdValues is the azd environment's values, or nothing: outside an azd
-// project, or with no environment selected, every value falls through to a
-// flag, the process environment, or a picker. An environment named with -e
-// that cannot be read is an error, though — falling back would quietly connect
-// somewhere other than where it was asked to.
-func azdValues(ctx context.Context, environment string) (map[string]string, error) {
-	client, err := azdext.NewAzdClient()
-	if err != nil {
-		return nil, explicit(environment, err)
-	}
-	defer client.Close()
-
-	name := environment
-	if name == "" {
-		current, err := client.Environment().GetCurrent(ctx, &azdext.EmptyRequest{})
-		if err != nil || current.Environment == nil {
-			return nil, nil
-		}
-		name = current.Environment.Name
-	}
-
-	response, err := client.Environment().GetValues(ctx, &azdext.GetEnvironmentRequest{Name: name})
-	if err != nil {
-		return nil, explicit(environment, err)
-	}
-	values := make(map[string]string, len(response.KeyValues))
-	for _, kv := range response.KeyValues {
-		values[kv.Key] = kv.Value
-	}
-	return values, nil
-}
-
-func explicit(environment string, err error) error {
-	if environment == "" {
-		return nil
-	}
-	return fmt.Errorf("reading azd environment %s: %w", environment, err)
 }

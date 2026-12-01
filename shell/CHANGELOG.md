@@ -1,5 +1,20 @@
 # Release History
 
+## 0.2.0
+
+### Breaking Changes
+
+- The subscription and resource group no longer come from the azd environment
+  or `AZURE_SUBSCRIPTION_ID` / `AZURE_RESOURCE_GROUP`. The subscription is
+  picked (or passed with `-s`), and `-e` has no effect.
+- There is no resource group step. The app picker lists every container app in
+  the subscription, labelled with its resource group; `-g` still narrows it.
+
+### Features Added
+
+- The subscription and app pickers open with the filter focused, so typing
+  narrows the list straight away.
+
 ## 0.1.0
 
 ### Features Added

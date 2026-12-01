@@ -53,15 +53,6 @@ func TestMatchApps(t *testing.T) {
 	}
 }
 
-func TestGroupsOf(t *testing.T) {
-	apps := []*armappcontainers.ContainerApp{
-		app("rg-prod", "a", ""), app("rg-dev", "b", ""), app("rg-prod", "c", ""),
-	}
-	if got := strings.Join(groupsOf(apps), ","); got != "rg-dev,rg-prod" {
-		t.Errorf("groupsOf = %q", got)
-	}
-}
-
 func TestAppLabel(t *testing.T) {
 	if got := appLabel(app("rg-dev", "ca-api-abc", "api"), true); got != "api (ca-api-abc) · rg-dev" {
 		t.Errorf("appLabel = %q", got)

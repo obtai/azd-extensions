@@ -23,10 +23,10 @@ func NewRootCommand() *cobra.Command {
 		Short: "Open a shell in a running container app, picking the app, revision, replica and container.",
 		Long: `Open a shell in a running container app.
 
-Inside an azd project the apps come from the environment's resource group and
-can be named by azd service. Anywhere else, pick a subscription and resource
-group first. Any step with one choice is taken without asking; any flag skips
-its step.`,
+Pick a subscription, then any container app in it from a list you can type to
+filter. Apps can also be named by the azd service they host. Nothing is read
+from the azd environment. Any step with one choice is taken without asking;
+any flag skips its step.`,
 	})
 
 	rootCmd.SilenceUsage = true
@@ -47,8 +47,8 @@ its step.`,
 	}
 
 	flags := rootCmd.Flags()
-	flags.StringVarP(&opts.subscription, "subscription", "s", "", "Subscription ID (default: the azd environment's)")
-	flags.StringVarP(&opts.resourceGroup, "resource-group", "g", "", "Resource group (default: the azd environment's)")
+	flags.StringVarP(&opts.subscription, "subscription", "s", "", "Subscription ID (default: pick one)")
+	flags.StringVarP(&opts.resourceGroup, "resource-group", "g", "", "Resource group to narrow the apps to (default: the whole subscription)")
 	flags.StringVarP(&opts.app, "app", "a", "", "Container app, by name or azd service name")
 	flags.StringVarP(&opts.revision, "revision", "r", "", "Revision (default: pick from the active ones)")
 	flags.StringVar(&opts.replica, "replica", "", "Replica (default: pick from the running ones)")
@@ -65,7 +65,7 @@ its step.`,
 func run(ctx context.Context, extCtx *azdext.ExtensionContext, opts options) error {
 	u := ui.New(extCtx.NoPrompt)
 
-	t, err := resolve(ctx, u, extCtx.Environment, opts)
+	t, err := resolve(ctx, u, opts)
 	if err != nil {
 		return err
 	}

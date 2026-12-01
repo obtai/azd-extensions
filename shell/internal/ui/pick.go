@@ -49,6 +49,10 @@ type Choice struct {
 	Title string // "Container app"
 	Noun  string // "container apps"
 	Flag  string // "--app"
+
+	// Filter opens the picker with the filter focused, so typing narrows the
+	// list straight away. For the long lists: subscriptions and apps.
+	Filter bool
 }
 
 // Pick returns the only item without asking, asks when there are several,
@@ -78,6 +82,7 @@ func Pick[T any](ctx context.Context, u UI, choice Choice, items []Item[T]) (T, 
 	field := huh.NewSelect[int]().
 		Title(choice.Title).
 		Options(options...).
+		Filtering(choice.Filter).
 		Height(min(len(items)+2, 15)).
 		Value(&picked)
 
